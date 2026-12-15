@@ -158,21 +158,6 @@ def plot_transfer_curve(points, qpoint, params, path: Path) -> None:
 
     ax.plot([qpoint.vgsq], [qpoint.idq * 1e3], "o", markersize=9,
             color="#c0392b", label="Q-point")
-    ax.text(
-        0.02,
-        0.05,
-        (
-            "Q-point\n"
-            f"VGSQ = {qpoint.vgsq:.3f} V,  IDQ = {qpoint.idq * 1e3:.3f} mA\n"
-            f"VDSQ = {qpoint.vdsq:.3f} V  ·  {qpoint.region}"
-        ),
-        transform=ax.transAxes,
-        ha="left",
-        va="bottom",
-        fontsize=9,
-        bbox=dict(boxstyle="round", facecolor="white", alpha=0.9,
-                  edgecolor="#bdc3c7"),
-    )
     ax.axvline(params["vp"], color="#7f8c8d", linestyle=":", linewidth=1.2,
                label=f"VP = {params['vp']:.2f} V (pinch-off)")
 
@@ -189,6 +174,11 @@ def plot_transfer_curve(points, qpoint, params, path: Path) -> None:
         ncol=2,
         fontsize=9,
         frameon=False,
+        title=(
+            f"Q-point:  VGSQ = {qpoint.vgsq:.3f} V,  IDQ = {qpoint.idq * 1e3:.3f} mA,  "
+            f"VDSQ = {qpoint.vdsq:.3f} V  ·  {qpoint.region}"
+        ),
+        title_fontsize=9,
     )
     ax.margins(x=0.03, y=0.08)
     fig.tight_layout()
