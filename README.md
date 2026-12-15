@@ -12,10 +12,10 @@
 ## ลิงก์ส่งงาน
 
 - Repository: <https://github.com/theerakeat77-gif/jfet-analyzer>
-- **Commit SHA ของโค้ด Lab 05:** `700a1c6` (`feat(cli): print result table and save transfer curve PNG`)
+- **Commit SHA ของโค้ด Lab 05:** `94fb96c` (`fix(cli): validate RG and clip bias line to transfer domain`) — commit สุดท้ายที่แก้โค้ด/กราฟ
 - เอกสาร: [`docs/ideas.md`](docs/ideas.md) · [`docs/design.md`](docs/design.md) · [`docs/validation.md`](docs/validation.md)
 
-> SHA ล่าสุดของ repo ดูได้ที่หน้า GitHub → **Commits** (commit ของเอกสารจะต่อท้ายโค้ดอีก 1–2 ตัว)
+> SHA ล่าสุดของ repo ดูได้ที่หน้า GitHub → **Commits** (commit ของเอกสารจะต่อท้ายโค้ดอีก 1 ตัว)
 
 ## สิ่งที่โปรแกรมทำ
 
@@ -45,7 +45,8 @@ python src/cli.py --idss 8mA --vp -4V --vdd 15V --rd 2k --rs 1k
 python src/cli.py --vgs -2V --no-plot
 
 # โจทย์ตัวอย่าง Gate Bias (ไม่มี RS, มีแบตเตอรี่ 2 V ที่ Gate)
-python src/cli.py --vdd 16V --rd 2k --rs 0 --rg 1M --vgg -2V --idss 10mA --vp -8V
+# ระบุ --output เพื่อไม่ให้เขียนทับ outputs/transfer_curve.png ของงานหลัก
+python src/cli.py --vdd 16V --rd 2k --rs 0 --rg 1M --vgg -2V --idss 10mA --vp -8V --output outputs/example_gate_bias.png
 ```
 
 ### ตัวอย่างผลลัพธ์ (Self-Bias)
@@ -60,7 +61,7 @@ Q-point
   VDS(sat,min) = VGSQ - VP = 2.000 V
   Region: SATURATION
 
-Verification (แทนค่ากลับในสมการ)
+Verification (แทนค่ากลับในสมการ — ตรวจเชิงตัวเลขเท่านั้น ไม่ได้ยืนยันย่านการทำงาน)
   Shockley residual: 0.000e+00 A → PASS
   Bias residual    : 0.000e+00 V → PASS
 
@@ -111,7 +112,7 @@ Warnings
 python -m unittest discover -s tests
 ```
 
-ผลจริง: `Ran 50 tests in 0.427s — OK` (ดู [`docs/validation.md`](docs/validation.md))
+ผลจริง: `Ran 51 tests in 0.434s — OK` (ดู [`docs/validation.md`](docs/validation.md))
 
 ## โครงสร้างโปรเจกต์
 
@@ -122,7 +123,7 @@ jfet-analyzer/
 │   ├── jfet_model.py   # Shockley (piecewise) + Transfer Curve
 │   ├── self_bias.py    # Bisection, Region, Residual, Ohmic reference
 │   └── cli.py          # argparse + ตาราง + PNG
-├── tests/              # unittest 50 เคส (AC-01 … AC-13)
+├── tests/              # unittest 51 เคส (AC-01 … AC-13)
 ├── docs/               # ideas / design / validation
 └── outputs/            # transfer_curve.png, example_gate_bias.png
 ```
@@ -151,3 +152,4 @@ VDS   = VDD − ID(RD + RS)
 - **Step 1 (Before AI)** และการเลือกขอบเขต: ผู้จัดทำเขียนเอง
 - **Step 2**: AI ทำหน้าที่ reviewer (ไม่ใช่เจ้าของโปรเจกต์) — ข้อเสนอ 9 ข้อ ผู้จัดทำยอมรับ/ปฏิเสธเองใน `docs/ideas.md`
 - **Step 3–6**: AI ร่างเอกสารและโค้ดตามที่ผู้จัดทำอนุมัติ ผู้จัดทำตรวจด้วยการคำนวณมือและการรันจริง (ดู `docs/validation.md`)
+- **Step 7–8 (final review)**: Fresh-context review พบว่า `--rg` ติดลบไม่ถูกปฏิเสธผ่าน CLI และเส้น Bias ลากเกินโดเมนกราฟ → แก้ไขใน `94fb96c` พร้อม test (`--rg -1k` → exit 2) และเพิ่มชุดทดสอบเป็น 51 เคส

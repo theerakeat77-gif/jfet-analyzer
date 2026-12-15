@@ -39,7 +39,7 @@ Self-Bias ได้อย่าง **ตรวจสอบย้อนกลั�
 | FR-04 | แก้สมการไบแอสและหา Q-point | `VDD`, `RD`, `RS`, `VGG`, `IDSS`, `VP` | `IDQ` (A), `VGSQ` (V), `VDSQ` (V), `VD`, `VS` |
 | FR-05 | ตรวจ Operating Region และออก Warning | ผลจาก FR-04 | สถานะ `SATURATION` / `OHMIC` / `CUTOFF` + คำเตือน |
 | FR-06 | ตรวจความแม่นยำเชิงตัวเลขด้วย Residual | Q-point + พารามิเตอร์ | `res_Shockley` (A), `res_SelfBias` (V) + ผลผ่าน/ไม่ผ่าน (≤ 1e-9 SI) |
-| FR-07 | แสดงผลเป็นตารางบน CLI พร้อมหน่วยคู่ (mA/A, V/mV) และหมายเหตุ `RG` | พารามิเตอร์ทั้งหมด | ตารางค่าที่มีหน่วยครบ + path ของกราฟ |
+| FR-07 | แสดงผลเป็นตารางบน CLI พร้อมหน่วยคู่ (mA/µA/A, V/mV) และหมายเหตุ `RG` | พารามิเตอร์ทั้งหมด | ตารางค่าที่มีหน่วยครบ + path ของกราฟ |
 | FR-08 | แปลงหน่วยที่ผู้ใช้กรอกเป็น SI ก่อนคำนวณ | ค่าที่มี suffix (`mA`, `uA`, `k`, `M`, …) | ค่าในหน่วย SI (`A`, `Ω`, `V`) |
 | FR-09 | ปฏิเสธค่าอินพุตที่ไม่ถูกต้อง | ค่าที่ผิดกฎใน §4.1 | ข้อความ Error ระบุชื่อพารามิเตอร์ + exit code 2 (ไม่พิมพ์ตารางผลลัพธ์) |
 | FR-10 | รายงานค่าอ้างอิงย่าน Ohmic เมื่อ Q-point หลุด Saturation | ผลจาก FR-04/FR-05 | `ID_ohmic`, `VDS_ohmic` ติดป้าย **"นอกแบบจำลอง — เพื่อเทียบเท่านั้น"** |
@@ -87,8 +87,8 @@ Self-Bias ได้อย่าง **ตรวจสอบย้อนกลั�
 
 | ค่า | หน่วยที่แสดง | ความหมาย |
 |---|---|---|
-| `ID` | mA | กระแส Drain ที่คำนวณได้จาก `VGS` |
-| `IDQ` | mA (และ A) | กระแส Drain ที่จุดทำงาน |
+| `ID` | mA (หรือ µA เมื่อ `< 1 mA`) | กระแส Drain ที่คำนวณได้จาก `VGS` |
+| `IDQ` | mA (หรือ µA เมื่อ `< 1 mA`; และ A) | กระแส Drain ที่จุดทำงาน |
 | `VGSQ` | V (และ mV) | แรงดัน Gate–Source ที่จุดทำงาน (`= VGG − IDQ·RS`) |
 | `VDSQ` | V | แรงดัน Drain–Source (`= VDD − IDQ·(RD + RS)`) |
 | `VG`, `VS`, `VD` | V | แรงดันแต่ละขั้วเทียบกราวด์ (`VG = VGG`) |
@@ -137,19 +137,19 @@ flowchart LR
 
 | ไฟล์ | ฟังก์ชัน | รับ | คืน |
 |---|---|---|---|
-| `src/units.py` | `parse_quantity(text, default_unit)` | `"2k"`, `"8000uA"`, `"15V"` | ค่า float ในหน่วย SI + ชนิดหน่วย |
-| | `to_si(value, unit)` / `format_si(...)` | ค่า + หน่วย | ค่า SI / ข้อความพร้อมหน่วย |
+| `src/units.py` | `parse_quantity(text, kind, default_unit)` | `"2k"`, `"8000uA"`, `"15V"` + ชนิด (`current`/`voltage`/`resistance`) | ค่า float ในหน่วย SI |
+| | `format_value(value_si, kind)` | ค่า SI + ชนิด | ข้อความพร้อมหน่วย (`mA`/`µA`, `V`, `Ω`/`kΩ`/`MΩ`) |
 | `src/jfet_model.py` | `validate_transfer_inputs` | `IDSS`, `VP`, `VGS` (SI) | `None` หรือ raise `ValueError` |
 | | `transfer_current` | `IDSS`, `VP`, `VGS` (SI) | `ID` (A) — คืน `0.0` เมื่อ Cutoff |
 | | `transfer_curve` | `IDSS`, `VP`, `step=0.1` | `list[tuple[float, float]]` ของ `(VGS, ID)` |
 | `src/self_bias.py` | `validate_bias_inputs` | `VDD`, `RD`, `RS`, `RG`, `VGG`, `IDSS`, `VP` | `None` หรือ raise `ValueError` |
-| | `solve_bias` | `VDD`, `RD`, `RS`, `VGG`, `IDSS`, `VP` | `QPoint` dataclass |
-| | `classify_region` | `VGSQ`, `VDSQ`, `VP` | `(region, warnings)` |
+| | `solve_bias` | `VDD`, `RD`, `RS`, `VGG`, `IDSS`, `VP`, `rg_ohm=0.0` | `QPoint` dataclass |
+| | `_bisect_current` (internal) | `VDD`, `RD`, `RS`, `VGG`, `IDSS`, `VP` | `IDQ` (A) — Bisection บน `[0, IDSS]` |
+| | `classify_region` | `VGSQ`, `VDSQ`, `VP`, `IDQ`, `IDSS` | `(region, warnings)` |
 | | `residuals` | `QPoint`, `IDSS`, `VP`, `RS`, `VGG` | `(res_shockley, res_bias)` |
-| | `bias_equation` | `ID`, `RS`, `VGG`, `VP`, `IDSS` | ค่า residual (A) สำหรับ bisection |
 | | `ohmic_reference` | `VDD`, `RD`, `RS`, `VGG`, `IDSS`, `VP` | `(ID, VDS)` หรือ `None` |
-| `src/cli.py` | `main` | `argv` | ตารางผลลัพธ์ + ไฟล์กราฟ |
-| | `plot_transfer_curve` | curve, Q-point, line, path | เขียน PNG |
+| `src/cli.py` | `main` | `argv` | ตารางผลลัพธ์ + ไฟล์กราฟ (exit 0 / 2) |
+| | `plot_transfer_curve` | curve, Q-point, params, path | เขียน PNG |
 
 ---
 
