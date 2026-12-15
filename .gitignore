@@ -16,3 +16,6 @@ Thumbs.db
 
 # Scratch files (ไฟล์กราฟที่ต้องส่งอยู่ใน outputs/ จึงไม่ถูก ignore)
 _smoke.png
+
+# Superpowers scratch workspace
+.superpowers/
