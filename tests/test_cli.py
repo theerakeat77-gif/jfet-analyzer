@@ -92,6 +92,12 @@ class TestFailures(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("RD", err)
 
+    def test_negative_rg_rejected(self):  # FR-09 / design §4.1
+        code, out, err = run(BASE + ["--rg", "-1k", "--no-plot"])
+        self.assertEqual(code, 2)
+        self.assertNotIn("IDQ", out)
+        self.assertIn("RG", err)
+
 
 class TestPlot(unittest.TestCase):
     def test_plot_created(self):

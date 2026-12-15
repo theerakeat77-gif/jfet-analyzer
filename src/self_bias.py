@@ -51,19 +51,19 @@ def validate_bias_inputs(
 ) -> None:
     """ตรวจขอบเขตอินพุตของโหมดไบแอส (Error != Result)"""
     checks = (
-        (vdd_v, "VDD", lambda x: x > 0, "ต้องมากกว่า 0"),
-        (rd_ohm, "RD", lambda x: x >= 0, "ต้องไม่ติดลบ"),
-        (rs_ohm, "RS", lambda x: x >= 0, "ต้องไม่ติดลบ"),
-        (rg_ohm, "RG", lambda x: x >= 0, "ต้องไม่ติดลบ"),
-        (vgg_v, "VGG", lambda x: x <= 0, "ต้องไม่มากกว่า 0 (Gate ต้องไม่ไบอัสบวก)"),
-        (idss_a, "IDSS", lambda x: x > 0, "ต้องมากกว่า 0"),
-        (vp_v, "VP", lambda x: x < 0, "ต้องน้อยกว่า 0 สำหรับ N-channel JFET"),
+        (vdd_v, "VDD", "V", lambda x: x > 0, "ต้องมากกว่า 0"),
+        (rd_ohm, "RD", "Ω", lambda x: x >= 0, "ต้องไม่ติดลบ"),
+        (rs_ohm, "RS", "Ω", lambda x: x >= 0, "ต้องไม่ติดลบ"),
+        (rg_ohm, "RG", "Ω", lambda x: x >= 0, "ต้องไม่ติดลบ"),
+        (vgg_v, "VGG", "V", lambda x: x <= 0, "ต้องไม่มากกว่า 0 (Gate ต้องไม่ไบอัสบวก)"),
+        (idss_a, "IDSS", "A", lambda x: x > 0, "ต้องมากกว่า 0"),
+        (vp_v, "VP", "V", lambda x: x < 0, "ต้องน้อยกว่า 0 สำหรับ N-channel JFET"),
     )
-    for value, name, ok, rule in checks:
+    for value, name, unit, ok, rule in checks:
         if not isinstance(value, (int, float)) or not math.isfinite(value):
             raise ValueError(f"{name} ต้องเป็นจำนวนจริง (ได้รับ {value!r})")
         if not ok(value):
-            raise ValueError(f"{name} {rule} (ได้รับ {value!r})")
+            raise ValueError(f"{name} {rule} (ได้รับ {value!r} {unit})")
 
 
 def _bisect_current(
@@ -168,10 +168,19 @@ def ohmic_reference(
 
 
 def solve_bias(
-    vdd: float, rd: float, rs: float, vgg: float, idss: float, vp: float
+    vdd: float,
+    rd: float,
+    rs: float,
+    vgg: float,
+    idss: float,
+    vp: float,
+    rg_ohm: float = 0.0,
 ) -> QPoint:
-    """หา Q-point จากพารามิเตอร์วงจร (SI ทั้งหมด)"""
-    validate_bias_inputs(vdd, rd, rs, 0.0, vgg, idss, vp)
+    """หา Q-point จากพารามิเตอร์วงจร (SI ทั้งหมด)
+
+    ``rg_ohm`` รับมาเพื่อตรวจขอบเขตเท่านั้น (RG ≥ 0) — ไม่มีผลต่อ Q-point เพราะ IG ≈ 0
+    """
+    validate_bias_inputs(vdd, rd, rs, rg_ohm, vgg, idss, vp)
 
     idq = _bisect_current(vdd, rd, rs, vgg, idss, vp)
     vgsq = vgg - idq * rs

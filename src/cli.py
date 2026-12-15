@@ -101,7 +101,7 @@ def print_report(qpoint, params: dict[str, float], sample_count: int, plot_path)
     print(f"  Region: {qpoint.region}")
     print()
 
-    print("Verification (แทนค่ากลับในสมการ)")
+    print("Verification (แทนค่ากลับในสมการ — ตรวจเชิงตัวเลขเท่านั้น ไม่ได้ยืนยันย่านการทำงาน)")
     print(f"  Shockley residual: {qpoint.res_shockley:.3e} A → "
           f"{_pass_label(qpoint.res_shockley)}")
     print(f"  Bias residual    : {qpoint.res_bias:.3e} V → "
@@ -153,8 +153,22 @@ def plot_transfer_curve(points, qpoint, params, path: Path) -> None:
     idss_ma = params["idss"] * 1e3
     vgg = params["vgg"]
     rs_kohm = params["rs"] / 1e3
-    ax.plot([vgg, vgg - idss_ma * rs_kohm], [0.0, idss_ma], "--",
-            linewidth=1.6, label=f"Bias line  VGS = {vgg:.2f} - ID*RS")
+    vp_value = params["vp"]
+
+    # Bias line VGS = VGG - ID*RS, clipped to the model domain VP..0 V.
+    # Without clipping, a large RS (e.g. 1 MΩ) stretches the x-axis to -8000 V.
+    if rs_kohm == 0.0:
+        bias_x = [vgg, vgg] if vp_value <= vgg <= 0.0 else []
+        bias_y = [0.0, idss_ma]
+    elif vgg >= vp_value:
+        end_id = min(idss_ma, (vgg - vp_value) / rs_kohm)
+        bias_x = [vgg, vgg - end_id * rs_kohm]
+        bias_y = [0.0, end_id]
+    else:
+        bias_x = []
+    if bias_x:
+        ax.plot(bias_x, bias_y, "--", linewidth=1.6,
+                label=f"Bias line  VGS = {vgg:.2f} - ID*RS")
 
     ax.plot([qpoint.vgsq], [qpoint.idq * 1e3], "o", markersize=9,
             color="#c0392b", label="Q-point")
@@ -180,7 +194,11 @@ def plot_transfer_curve(points, qpoint, params, path: Path) -> None:
         ),
         title_fontsize=9,
     )
-    ax.margins(x=0.03, y=0.08)
+    x_low = min(vp_value, qpoint.vgsq)
+    x_high = max(0.0, qpoint.vgsq)
+    x_span = x_high - x_low or 1.0
+    ax.set_xlim(x_low - 0.04 * x_span, x_high + 0.04 * x_span)
+    ax.margins(y=0.08)
     fig.tight_layout()
 
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -197,6 +215,7 @@ def main(argv=None) -> int:
         qpoint = solve_bias(
             params["vdd"], params["rd"], params["rs"],
             params["vgg"], params["idss"], params["vp"],
+            rg_ohm=params["rg"],
         )
         points = transfer_curve(params["idss"], params["vp"], params["step"])
         vgs_query = (
