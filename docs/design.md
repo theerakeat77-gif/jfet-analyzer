@@ -150,6 +150,9 @@ flowchart LR
 | | `ohmic_reference` | `VDD`, `RD`, `RS`, `VGG`, `IDSS`, `VP` | `(ID, VDS)` หรือ `None` |
 | `src/cli.py` | `main` | `argv` | ตารางผลลัพธ์ + ไฟล์กราฟ (exit 0 / 2) |
 | | `plot_transfer_curve` | curve, Q-point, params, path | เขียน PNG |
+| `src/web_server.py` | `solve_payload(payload)` | JSON payload (`IDSS`, `VP`, `VDD`, `RD`, `RS`, `RG`, `VGG`, `step`) | JSON ผลลัพธ์ (`display`, `qpoint`, `curve`, `warnings`) หรือ raise `ValueError` |
+| | `create_server(host, port)` | `host`, `port` | `ThreadingHTTPServer` — `GET /` (หน้าเว็บ), `POST /api/solve` |
+| `web/index.html` | ฟอร์ม + fetch `/api/solve` | ค่าที่ผู้ใช้กรอก (suffix ตาม CLI) | ตาราง Q-point, Region badge, Warning, Residual, กราฟ Canvas |
 
 ---
 
@@ -249,7 +252,7 @@ Bisection ให้คำตอบ "ใกล้เคียง" ตาม toler
 | MOSFET / P-channel JFET / JFET หลายตัว | กำหนด N-channel หนึ่งชนิด |
 | Voltage-Divider Bias | ไบแอสอีกโครงสร้าง ต้องออกแบบ input ชุดใหม่ |
 | SPICE / ngspice | ไม่จำเป็นต่อการเรียนรู้ และเพิ่ม dependency |
-| Web UI / Flask / JavaScript / GUI | ใบงานระบุว่าไม่บังคับและไม่อยู่ใน Scope |
+| Web UI / Flask / JavaScript / GUI | ใบงานระบุว่าไม่บังคับและไม่อยู่ใน Scope ของ Requirements หลัก; **ส่วนเสริมตามคำสั่ง TA:** `web/index.html` + `src/web_server.py` (static HTML/JS + Python standard library, ไม่ใช้ Flask) เรียกใช้โมดูลคำนวณชุดเดิม ไม่กระทบ CLI หรือ AC-01…AC-13 |
 | Temperature sweep | ต้องมีแบบจำลองการเปลี่ยน `IDSS`/`VP` ตามอุณหภูมิ ซึ่งไม่มีในดาต้าชีตทั่วไป — บันทึกเป็นข้อจำกัด |
 | Monte Carlo / ช่วงกระจายของ `IDSS`, `VP` | ต้องมีข้อมูลการกระจายจริงของอุปกรณ์ถึงจะมีความหมาย — บันทึกเป็นข้อจำกัด |
 | Interactive plot | เกินเวลาคาบ 3 ชั่วโมง |

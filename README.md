@@ -12,7 +12,7 @@
 ## ลิงก์ส่งงาน
 
 - Repository: <https://github.com/theerakeat77-gif/jfet-analyzer>
-- **Commit SHA ของโค้ด Lab 05:** `94fb96c` (`fix(cli): validate RG and clip bias line to transfer domain`) — commit สุดท้ายที่แก้โค้ด/กราฟ
+- **Commit SHA ของโค้ด Lab 05:** `31dad81` (`feat(web): add static web page with stdlib JSON API reusing JFET solver`) — commit สุดท้ายที่แก้โค้ด/หน้าเว็บ/กราฟ
 - เอกสาร: [`docs/ideas.md`](docs/ideas.md) · [`docs/design.md`](docs/design.md) · [`docs/validation.md`](docs/validation.md)
 
 > SHA ล่าสุดของ repo ดูได้ที่หน้า GitHub → **Commits** (commit ของเอกสารจะต่อท้ายโค้ดอีก 1 ตัว)
@@ -27,6 +27,7 @@
 | Residual | แทน `IDQ, VGSQ` กลับในสมการ Shockley และสมการไบอัส (เกณฑ์ ≤ 1e-9) |
 | Ohmic reference | เมื่อหลุด Saturation โปรแกรมคำนวณคำตอบย่าน Ohmic มาเทียบให้ (ติดป้าย "นอกแบบจำลอง") |
 | Plot | `outputs/transfer_curve.png` — Transfer Curve + Bias Line + จุด Q + แกนมีหน่วย |
+| หน้าเว็บ (ส่วนเสริม) | `web/index.html` + `src/web_server.py` — ฟอร์มกรอกค่า, ตาราง Q-point, Region badge, Warning, Residual, กราฟ Canvas (ใช้โมดูลคำนวณชุดเดียวกับ CLI) |
 
 **ไม่ทำ:** MOSFET, P-channel, AC/small-signal, SPICE, Temperature sweep, Monte Carlo, เว็บ/GUI
 (เหตุผลอยู่ใน [`docs/design.md` §8](docs/design.md))
@@ -48,6 +49,21 @@ python src/cli.py --vgs -2V --no-plot
 # ระบุ --output เพื่อไม่ให้เขียนทับ outputs/transfer_curve.png ของงานหลัก
 python src/cli.py --vdd 16V --rd 2k --rs 0 --rg 1M --vgg -2V --idss 10mA --vp -8V --output outputs/example_gate_bias.png
 ```
+
+### หน้าเว็บ (ส่วนเสริม)
+
+หน้าเว็บ interactive เรียกใช้โมดูลคำนวณชุดเดียวกับ CLI (`units`, `jfet_model`, `self_bias`)
+ผ่านเซิร์ฟเวอร์ Python standard library — **ไม่ใช้ Flask และไม่เพิ่ม dependency**
+
+```powershell
+python src/web_server.py            # เปิด http://127.0.0.1:8000/
+python src/web_server.py --port 8080 --open   # ระบุ port + เปิดเบราว์เซอร์อัตโนมัติ
+```
+
+เปิดเบราว์เซอร์ที่ <http://127.0.0.1:8000/> แล้วกรอก `IDSS`, `VP`, `VDD`, `RD`, `RS`, `RG`, `VGG`
+กด **คำนวณ Q-point** จะได้ตาราง Q-point, Region badge, Warnings, Residual, ค่าอ้างอิง Ohmic
+และกราฟ Transfer Curve + Bias Line + Q-point (มีปุ่มตัวอย่าง AC-04, AC-11, AC-10 ให้กด)
+หากอินพุตผิด Validation หน้าเว็บจะแสดง Error และ **ไม่แสดงตารางผลลัพธ์** (Error ≠ Result)
 
 ### ตัวอย่างผลลัพธ์ (Self-Bias)
 
@@ -112,7 +128,7 @@ Warnings
 python -m unittest discover -s tests
 ```
 
-ผลจริง: `Ran 51 tests in 0.434s — OK` (ดู [`docs/validation.md`](docs/validation.md))
+ผลจริง: `Ran 67 tests in 2.606s — OK` (51 เคสของ CLI/model + 16 เคสของ web server/API — ดู [`docs/validation.md`](docs/validation.md))
 
 ## โครงสร้างโปรเจกต์
 
@@ -122,8 +138,10 @@ jfet-analyzer/
 │   ├── units.py        # แปลงหน่วย → SI และจัดรูปแบบผลลัพธ์
 │   ├── jfet_model.py   # Shockley (piecewise) + Transfer Curve
 │   ├── self_bias.py    # Bisection, Region, Residual, Ohmic reference
+│   ├── web_server.py   # HTTP server (stdlib) + JSON API /api/solve
 │   └── cli.py          # argparse + ตาราง + PNG
-├── tests/              # unittest 51 เคส (AC-01 … AC-13)
+├── web/                # index.html — หน้าเว็บ interactive (HTML/CSS/JS ไฟล์เดียว)
+├── tests/              # unittest 67 เคส (AC-01 … AC-13 + web server/API 16 เคส)
 ├── docs/               # ideas / design / validation
 └── outputs/            # transfer_curve.png, example_gate_bias.png
 ```
@@ -153,3 +171,4 @@ VDS   = VDD − ID(RD + RS)
 - **Step 2**: AI ทำหน้าที่ reviewer (ไม่ใช่เจ้าของโปรเจกต์) — ข้อเสนอ 9 ข้อ ผู้จัดทำยอมรับ/ปฏิเสธเองใน `docs/ideas.md`
 - **Step 3–6**: AI ร่างเอกสารและโค้ดตามที่ผู้จัดทำอนุมัติ ผู้จัดทำตรวจด้วยการคำนวณมือและการรันจริง (ดู `docs/validation.md`)
 - **Step 7–8 (final review)**: Fresh-context review พบว่า `--rg` ติดลบไม่ถูกปฏิเสธผ่าน CLI และเส้น Bias ลากเกินโดเมนกราฟ → แก้ไขใน `94fb96c` พร้อม test (`--rg -1k` → exit 2) และเพิ่มชุดทดสอบเป็น 51 เคส
+- **ส่วนเสริมหน้าเว็บ**: เพิ่ม `web/index.html` + `src/web_server.py` ตามคำสั่ง TA — static HTML/JS กับ HTTP server ที่ใช้ Python standard library เท่านั้น ไม่ใช้ Flask และเรียกใช้โมดูลคำนวณชุดเดิม พร้อม test ใหม่ 16 เคส (`31dad81`)

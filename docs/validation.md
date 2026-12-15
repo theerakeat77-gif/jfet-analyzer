@@ -13,13 +13,14 @@ python src/cli.py --idss 8mA --vp -4V --vdd 15V --rd 2k --rs 1k
 ## 1. ผลชุดทดสอบอัตโนมัติ
 
 ```
-Ran 51 tests in 0.434s
+Ran 67 tests in 2.606s
 OK
 ```
 
-51 เคส ครอบคลุม AC-01 … AC-13 ใน `docs/design.md` (Transfer, Bias Solver, Region,
-Residual, Ohmic reference, การแปลงหน่วย, การปฏิเสธอินพุต รวมถึง `RG` ติดลบผ่าน CLI,
-การสร้างไฟล์กราฟ)
+67 เคส = 51 เคสของ CLI/model ครอบคลุม AC-01 … AC-13 ใน `docs/design.md`
+(Transfer, Bias Solver, Region, Residual, Ohmic reference, การแปลงหน่วย,
+การปฏิเสธอินพุต รวมถึง `RG` ติดลบผ่าน CLI, การสร้างไฟล์กราฟ) + 16 เคสของ web server/API
+(`tests/test_web_server.py`: หน้าเว็บ, `POST /api/solve`, Validation error, defaults)
 
 > หมายเหตุเรื่องทศนิยม: ตาราง CLI แสดง 3 ตำแหน่ง (เช่น `1.694 mA`, `3.912 µA`,
 > `5.481 mA`) ส่วนตัวเลข 4 ตำแหน่งในเอกสารนี้เป็นค่าภายในจาก solver/ohmic reference
@@ -165,7 +166,22 @@ Shockley : ID = 10(1 − (−2)/(−8))² = 5.625 mA
 
 | หมวด | ผล |
 |---|---|
-| AC-01 … AC-13 | ผ่านทุกข้อ (51 tests OK) |
+| AC-01 … AC-13 | ผ่านทุกข้อ (67 tests OK) |
 | ค่าที่คำนวณมือ 4 เคสหลัก (J1, J3, J4, J5) | ตรงทุกหลัก |
 | เคสที่ต้องเตือน (J5, AC-10, AC-11) | เตือนครบ ไม่รายงานเป็น "สำเร็จ" |
 | เคสอินพุตผิด (J6) | exit 2 + ข้อความระบุพารามิเตอร์ ไม่พิมพ์ตาราง |
+
+## 6. หน้าเว็บ (ส่วนเสริม — static page + stdlib server)
+
+รัน: `python src/web_server.py` → เปิด `http://127.0.0.1:8000/`
+หน้าเว็บเรียก `POST /api/solve` ซึ่งใช้ `units` / `jfet_model` / `self_bias` ชุดเดียวกับ CLI
+(ไม่ใช้ Flask, ไม่เพิ่ม dependency) — ตรวจด้วยเบราว์เซอร์จริง (ในแอป) และ test 16 เคส
+
+| การตรวจ | คาดหวัง | ผลจริง |
+|---|---|---|
+| เปิดหน้าเว็บ (ค่าเริ่มต้น AC-04) | แสดง `2.000 mA`, `SATURATION` อัตโนมัติ + กราฟมีเส้น Curve/Bias/Q | ผ่าน — Canvas มีพิกเซลสีน้ำเงิน/ส้ม/แดง, 41 จุด, ไม่มี console error |
+| ปุ่มตัวอย่าง Gate Bias (AC-11) | `5.625 mA`, `4.750 V`, `OHMIC` + Warning + ค่าอ้างอิง Ohmic | ผ่าน — `5.481 mA / 5.039 V`, โหมด Gate Bias, 81 จุด |
+| ปุ่มตัวอย่างใกล้ Cutoff (AC-10) | `3.912 µA`, Warning "ใกล้ Cutoff" | ผ่าน — IDQ `3.912 µA`, VDSQ `11.081 V`, Warning แสดง |
+| กรอก `VP = 4V` แล้วกดคำนวณ | Error ระบุ `VP` และ **ไม่แสดงตารางผลลัพธ์** | ผ่าน — results body ถูกซ่อน, canvas ถูกล้าง, ข้อความ `Error ≠ Result` |
+| กู้คืนด้วยปุ่ม AC-04 | กลับมาแสดงผลปกติ | ผ่าน — Error หาย, ผล `2.000 mA / SATURATION` |
+| เลย์เอาต์ | ไม่มี horizontal overflow | ผ่าน — `scrollWidth ≤ innerWidth` |
