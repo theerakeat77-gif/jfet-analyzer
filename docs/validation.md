@@ -48,3 +48,10 @@
 ## Lab 05 compatibility
 
 ชุดทดสอบ Lab 05 เดิมยังผ่านทั้งหมด (units, jfet model, self-bias, CLI, web server เดิม) รวมอยู่ใน 91 tests เดียวกัน.
+
+## Lab 06 Web Screenshots (EE01-EE09)
+
+Captured from the running local web UI (python src/web_server.py) and saved as:
+- outputs/screenshots/Lab06_EE01.png ... outputs/screenshots/Lab06_EE09.png
+
+Each screenshot shows the selected case, computed Q-point (IDQ/VGSQ/VDSQ/VG/VD/VS), region, residual check, and both graphs (Transfer+Bias, DC Load Line).
