@@ -206,6 +206,84 @@ class TestValidation(WebServerTestCase):
         self.assertEqual(data["region"], "SATURATION")
 
 
+class TestAnalyzeApi(WebServerTestCase):
+    def analyze(self, payload):
+        return self.post(payload, path="/api/analyze")
+
+    def test_ee02_jfet_self_bias_reference(self):
+        status, data = self.analyze({
+            "case_id": "EE02", "device": "jfet", "bias": "self",
+            "vdd": "15V", "rd": "2k", "rs": "1k", "rg": "1M",
+            "r1": "0", "r2": "0", "vgg": "0",
+            "idss": "8mA", "vp": "-4V", "vt": "2V", "k": "1", "vgs": "0",
+        })
+        self.assertEqual(status, 200)
+        self.assertTrue(data["ok"])
+        self.assertEqual(data["display"]["idq"], "2.000 mA")
+        self.assertEqual(data["display"]["vgsq"], "-2.000 V")
+        self.assertEqual(data["display"]["vdsq"], "9.000 V")
+        self.assertEqual(data["region"], "SATURATION")
+        self.assertTrue(data["display"]["res_device_pass"])
+        self.assertTrue(data["display"]["res_bias_pass"])
+
+    def test_ee07_emos_fixed_reference(self):
+        status, data = self.analyze({
+            "case_id": "EE07", "device": "emos", "bias": "fixed",
+            "vdd": "15V", "rd": "2k", "rs": "0", "rg": "1M",
+            "r1": "0", "r2": "0", "vgg": "4V",
+            "idss": "0", "vp": "0", "vt": "2V", "k": "1", "vgs": "0",
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(data["display"]["idq"], "4.000 mA")
+        self.assertEqual(data["display"]["vgsq"], "4.000 V")
+        self.assertEqual(data["display"]["vdsq"], "7.000 V")
+        self.assertEqual(data["region"], "SATURATION")
+
+    def test_ee09_feedback_reference(self):
+        status, data = self.analyze({
+            "case_id": "EE09", "device": "emos", "bias": "feedback",
+            "vdd": "12V", "rd": "2k", "rs": "0", "rg": "10M",
+            "r1": "0", "r2": "0", "vgg": "0",
+            "idss": "0", "vp": "0", "vt": "2V", "k": "1", "vgs": "0",
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(data["display"]["idq"], "4.000 mA")
+        self.assertEqual(data["display"]["vdsq"], "4.000 V")
+        self.assertEqual(data["region"], "SATURATION")
+
+    def test_invalid_vp_returns_400(self):
+        status, data = self.analyze({
+            "case_id": "EE02", "device": "jfet", "bias": "self",
+            "vdd": "15V", "rd": "2k", "rs": "1k", "rg": "1M",
+            "r1": "0", "r2": "0", "vgg": "0",
+            "idss": "8mA", "vp": "4V", "vt": "0", "k": "0", "vgs": "0",
+        })
+        self.assertEqual(status, 400)
+        self.assertFalse(data["ok"])
+        self.assertIn("VP", data["error"])
+
+    def test_cutoff_e_mos_when_vg_below_vt(self):
+        status, data = self.analyze({
+            "case_id": "EE07", "device": "emos", "bias": "fixed",
+            "vdd": "15V", "rd": "2k", "rs": "0", "rg": "1M",
+            "r1": "0", "r2": "0", "vgg": "1V",
+            "idss": "0", "vp": "0", "vt": "2V", "k": "1", "vgs": "0",
+        })
+        self.assertEqual(status, 200)
+        self.assertEqual(data["region"], "CUTOFF")
+        self.assertEqual(data["display"]["idq"], "0.000 mA")
+        self.assertTrue(any("Cutoff" in w for w in data["warnings"]))
+
+    def test_response_has_graph_data(self):
+        status, data = self.analyze({"case_id": "EE02"})
+        self.assertEqual(status, 200)
+        self.assertIn("transfer", data)
+        self.assertIn("load_line", data)
+        self.assertIn("bias_line", data)
+        self.assertEqual(len(data["load_line"]["vds"]), 2)
+        self.assertGreater(len(data["transfer"]["vgs"]), 10)
+
+
 class TestTransferApi(WebServerTestCase):
     def transfer(self, payload):
         return self.post(payload, path="/api/transfer")

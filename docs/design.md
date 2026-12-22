@@ -273,3 +273,17 @@ Warning มาจากเงื่อนไขใด ไม่ได้มา�
 
 โครงสร้าง 4 โมดูล (`units`, `jfet_model`, `self_bias`, `cli`) เป็นขนาดที่พอดีกับคาบเดียว
 ถ้ารวมเป็นไฟล์เดียวจะทดสอบแยกส่วนไม่ได้ ถ้าแยกมากกว่านี้จะเกินความจำเป็นของ PoC
+
+## Lab 06 Extension (implemented)
+
+Lab 06 extends the Lab 05 JFET analyzer in the same repository.
+
+- New solver: src/fet_solver.py (pure Python, SI units) supports N-channel JFET, d-MOSFET, e-MOSFET.
+- Bias modes: fixed, self, voltage-divider (R1/R2), drain-to-gate feedback (e-MOSFET).
+- Standard cases: EE01-EE09 defaults from handout (case_defaults()).
+- Transfer models:
+  - Shockley: ID = IDSS*(1-VGS/VP)^2 (JFET: VGS <= 0; d-MOSFET allows VGS > 0)
+  - Square-law: ID = K*(VGS-VT)^2 for VGS > VT (e-MOSFET)
+- Outputs: IDQ, VGSQ, VDSQ, VG, VS, VD, region, warnings, residuals, transfer/load-line graph data.
+- Web: web/index.html + src/web_server.py /api/analyze provides EE01-EE09 selection, editable inputs, transfer+bias graph and DC drain load line graph.
+- Validation: python -m unittest discover -s tests (91 tests OK) and outputs/lab06_validation.txt.

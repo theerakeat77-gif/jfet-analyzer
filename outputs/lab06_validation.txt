@@ -1,0 +1,45 @@
+EE01 SATURATION valid=True
+  IDQ=2.0000 mA  VGSQ=-2.0000 V  VDSQ=12.0000 V
+  VG=-2.0000 V  VS=0.0000 V  VD=12.0000 V
+  res_device=0.000e+00 A  res_bias=0.000e+00 V
+  warnings=[]
+EE02 SATURATION valid=True
+  IDQ=2.0000 mA  VGSQ=-2.0000 V  VDSQ=9.0000 V
+  VG=0.0000 V  VS=2.0000 V  VD=11.0000 V
+  res_device=0.000e+00 A  res_bias=0.000e+00 V
+  warnings=[]
+EE03 SATURATION valid=True
+  IDQ=4.1270 mA  VGSQ=-1.1270 V  VDSQ=6.7460 V
+  VG=3.0000 V  VS=4.1270 V  VD=10.8730 V
+  res_device=-8.674e-19 A  res_bias=0.000e+00 V
+  warnings=[]
+EE04 SATURATION valid=True
+  IDQ=12.5000 mA  VGSQ=1.0000 V  VDSQ=8.7500 V
+  VG=1.0000 V  VS=0.0000 V  VD=8.7500 V
+  res_device=0.000e+00 A  res_bias=0.000e+00 V
+  warnings=[]
+EE05 SATURATION valid=True
+  IDQ=3.0557 mA  VGSQ=-1.5279 V  VDSQ=10.4164 V
+  VG=0.0000 V  VS=1.5279 V  VD=11.9443 V
+  res_device=8.674e-19 A  res_bias=0.000e+00 V
+  warnings=[]
+EE06 SATURATION valid=True
+  IDQ=11.2660 mA  VGSQ=0.7468 V  VDSQ=7.1138 V
+  VG=3.0000 V  VS=2.2532 V  VD=9.3670 V
+  res_device=-1.735e-18 A  res_bias=0.000e+00 V
+  warnings=[]
+EE07 SATURATION valid=True
+  IDQ=4.0000 mA  VGSQ=4.0000 V  VDSQ=7.0000 V
+  VG=4.0000 V  VS=0.0000 V  VD=7.0000 V
+  res_device=0.000e+00 A  res_bias=0.000e+00 V
+  warnings=[]
+EE08 SATURATION valid=True
+  IDQ=2.0000 mA  VGSQ=4.0000 V  VDSQ=10.0000 V
+  VG=5.0000 V  VS=1.0000 V  VD=11.0000 V
+  res_device=0.000e+00 A  res_bias=0.000e+00 V
+  warnings=[]
+EE09 SATURATION valid=True
+  IDQ=4.0000 mA  VGSQ=4.0000 V  VDSQ=4.0000 V
+  VG=4.0000 V  VS=0.0000 V  VD=4.0000 V
+  res_device=0.000e+00 A  res_bias=0.000e+00 V
+  warnings=[]
