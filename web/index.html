@@ -367,6 +367,10 @@
           <input id="vgg" name="vgg" value="0" autocomplete="off" spellcheck="false">
           <small>0 = Self-Bias · &lt; 0 = Gate Bias</small>
         </label>
+        <label for="vgs">VGS (Transfer Point)
+          <input id="vgs" name="vgs" value="0" autocomplete="off" spellcheck="false">
+          <small>จับคู่ VGS กับ ID บน Transfer Curve (Shockley)</small>
+        </label>
       </div>
 
       <div class="actions">
@@ -429,6 +433,22 @@
         <span id="out-mode"></span> · RG = <span id="out-rg"></span>
         <em>(ไม่ถูกใช้คำนวณ เพราะ IG ≈ 0)</em>
       </p>
+
+      <div class="verify" id="transfer-result">
+        <h3>Transfer Point — VGS → ID (Shockley)</h3>
+        <div class="res-row">
+          <span>VGS ที่ป้อน</span>
+          <code id="out-transfer-vgs">–</code>
+        </div>
+        <div class="res-row">
+          <span>ID ที่คำนวณได้</span>
+          <code id="out-transfer-id">–</code>
+        </div>
+        <div class="res-row">
+          <span>สถานะ</span>
+          <code id="out-transfer-status">–</code>
+        </div>
+      </div>
 
       <div class="verify">
         <h3>ตรวจแทนค่ากลับในสมการ
@@ -495,15 +515,15 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
-  const FIELDS = ["idss", "vp", "vdd", "rd", "rs", "rg", "vgg"];
+  const FIELDS = ["idss", "vp", "vdd", "rd", "rs", "rg", "vgg", "vgs"];
   const DEFAULTS = {
     idss: "8mA", vp: "-4V", vdd: "15V", rd: "2k",
-    rs: "1k", rg: "1M", vgg: "0"
+    rs: "1k", rg: "1M", vgg: "0", vgs: "0"
   };
   const EXAMPLES = {
-    ac04: { idss: "8mA", vp: "-4V", vdd: "15V", rd: "2k", rs: "1k", rg: "1M", vgg: "0" },
-    ac11: { idss: "10mA", vp: "-8V", vdd: "16V", rd: "2k", rs: "0", rg: "1M", vgg: "-2V" },
-    ac10: { idss: "8mA", vp: "-4V", vdd: "15V", rd: "2k", rs: "1M", rg: "1M", vgg: "0" }
+    ac04: { idss: "8mA", vp: "-4V", vdd: "15V", rd: "2k", rs: "1k", rg: "1M", vgg: "0", vgs: "0" },
+    ac11: { idss: "10mA", vp: "-8V", vdd: "16V", rd: "2k", rs: "0", rg: "1M", vgg: "-2V", vgs: "-2V" },
+    ac10: { idss: "8mA", vp: "-4V", vdd: "15V", rd: "2k", rs: "1M", rg: "1M", vgg: "0", vgs: "-2V" }
   };
 
   let lastData = null;
@@ -547,7 +567,7 @@
     el.className = "pill " + (passed ? "ok" : "bad");
   }
 
-  function renderResults(data) {
+  function renderResults(data, transfer) {
     const display = data.display;
     $("empty").hidden = true;
     $("results-body").hidden = false;
@@ -580,6 +600,17 @@
     if (hasOhmic) {
       setText("out-id-ohmic", display.id_ohmic);
       setText("out-vds-ohmic", display.vds_ohmic);
+    }
+
+    // Transfer Point result (VGS -> ID from Shockley model)
+    const tr = $("transfer-result");
+    if (transfer && transfer.ok) {
+      tr.hidden = false;
+      setText("out-transfer-vgs", transfer.display.vgs);
+      setText("out-transfer-id", transfer.display.id);
+      setText("out-transfer-status", transfer.display.status);
+    } else {
+      tr.hidden = true;
     }
 
     const warnings = data.warnings || [];
@@ -811,13 +842,13 @@
 
   async function runSolve() {
     const payload = collectPayload();
+    let data = null;
     try {
       const response = await fetch("/api/solve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
-      let data = null;
       try {
         data = await response.json();
       } catch (parseError) {
@@ -828,13 +859,37 @@
         showError(data.error || ("HTTP " + response.status));
         return;
       }
-      clearError();
-      renderResults(data);
-      drawChart(data);
-      lastData = data;
     } catch (error) {
       showError("เชื่อมต่อเซิร์ฟเวอร์ไม่ได้: " + error.message);
+      return;
     }
+    clearError();
+
+    // Transfer point (VGS -> ID) — best effort, never hides the Q-point result
+    let transfer = { ok: false };
+    try {
+      const t = await fetch("/api/transfer", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          idss: payload.idss,
+          vp: payload.vp,
+          vgs: payload.vgs
+        })
+      });
+      try {
+        transfer = await t.json();
+      } catch (e) {
+        transfer = { ok: false };
+      }
+      if (!t.ok || !transfer.ok) transfer = { ok: false };
+    } catch (e) {
+      transfer = { ok: false };
+    }
+
+    renderResults(data, transfer);
+    drawChart(data);
+    lastData = data;
   }
 
   $("form").addEventListener("submit", (event) => {

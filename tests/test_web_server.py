@@ -74,6 +74,9 @@ class TestStaticPage(WebServerTestCase):
         self.assertIn("JFET Analyzer", text)
         self.assertIn('id="form"', text)
         self.assertIn("/api/solve", text)
+        self.assertIn('id="vgs"', text)
+        self.assertIn("/api/transfer", text)
+        self.assertIn('id="transfer-result"', text)
 
     def test_unknown_path_returns_404(self):
         status, content_type, body = self.get("/nope")
@@ -201,6 +204,63 @@ class TestValidation(WebServerTestCase):
         self.assertEqual(status, 200)
         self.assertEqual(data["display"]["idq"], "2.000 mA")
         self.assertEqual(data["region"], "SATURATION")
+
+
+class TestTransferApi(WebServerTestCase):
+    def transfer(self, payload):
+        return self.post(payload, path="/api/transfer")
+
+    def test_j1_zero_vgs_gives_idss(self):
+        status, data = self.transfer({"idss": "8mA", "vp": "-4V", "vgs": "0"})
+        self.assertEqual(status, 200)
+        self.assertTrue(data["ok"])
+        self.assertFalse(data["cutoff"])
+        self.assertAlmostEqual(data["id_a"], 8e-3, places=12)
+        self.assertEqual(data["display"]["id"], "8.000 mA")
+        self.assertEqual(data["display"]["vgs"], "0.000 V")
+
+    def test_j2_vgs_at_vp_is_cutoff(self):
+        status, data = self.transfer({"idss": "8mA", "vp": "-4V", "vgs": "-4V"})
+        self.assertEqual(status, 200)
+        self.assertTrue(data["ok"])
+        self.assertTrue(data["cutoff"])
+        self.assertEqual(data["id_a"], 0.0)
+        self.assertEqual(data["display"]["id"], "0.000 mA")
+
+    def test_j3_half_vgs_gives_quarter_idss(self):
+        status, data = self.transfer({"idss": "8mA", "vp": "-4V", "vgs": "-2V"})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["id_a"], 2e-3)
+        self.assertEqual(data["display"]["id"], "2.000 mA")
+        self.assertEqual(data["display"]["vgs"], "-2.000 V")
+
+    def test_millivolt_variant_gives_same_result(self):
+        _, first = self.transfer({"idss": "8mA", "vp": "-4V", "vgs": "-2V"})
+        _, second = self.transfer({"idss": "8000uA", "vp": "-4000mV", "vgs": "-2000mV"})
+        self.assertEqual(first["display"], second["display"])
+
+    def test_defaults_when_payload_empty(self):
+        status, data = self.transfer({})
+        self.assertEqual(status, 200)
+        self.assertEqual(data["display"]["id"], "8.000 mA")
+        self.assertFalse(data["cutoff"])
+
+    def test_vgs_positive_returns_400_naming_vgs(self):
+        status, data = self.transfer({"idss": "8mA", "vp": "-4V", "vgs": "1V"})
+        self.assertEqual(status, 400)
+        self.assertFalse(data["ok"])
+        self.assertIn("VGS", data["error"])
+        self.assertNotIn("display", data)
+
+    def test_invalid_vp_returns_400(self):
+        status, data = self.transfer({"idss": "8mA", "vp": "4V", "vgs": "-2V"})
+        self.assertEqual(status, 400)
+        self.assertIn("VP", data["error"])
+
+    def test_garbage_vgs_returns_400_naming_vgs(self):
+        status, data = self.transfer({"idss": "8mA", "vp": "-4V", "vgs": "abc"})
+        self.assertEqual(status, 400)
+        self.assertIn("VGS", data["error"])
 
 
 if __name__ == "__main__":

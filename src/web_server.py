@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from jfet_model import transfer_curve
+from jfet_model import transfer_curve, transfer_current
 from self_bias import solve_bias
 from units import format_value, parse_quantity
 
@@ -33,6 +33,7 @@ DEFAULTS = {
     "rs": "1k",
     "rg": "1M",
     "vgg": "0",
+    "vgs": "0",
     "step": "0.1",
 }
 
@@ -126,6 +127,36 @@ def solve_payload(payload: dict) -> dict:
     }
 
 
+def transfer_payload(payload: dict) -> dict:
+    """Evaluate one Transfer Point (VGS -> ID) using the shared Shockley model."""
+    if not isinstance(payload, dict):
+        raise ValueError("ข้อมูลที่ส่งต้องเป็น JSON object")
+
+    idss = _quantity(payload, "idss", "IDSS", "current", "mA")
+    vp = _quantity(payload, "vp", "VP", "voltage", "V")
+    vgs = _quantity(payload, "vgs", "VGS", "voltage", "V")
+
+    id_a = transfer_current(idss, vp, vgs)
+    cutoff = vgs <= vp
+    return {
+        "ok": True,
+        "cutoff": cutoff,
+        "id_a": id_a,
+        "vgs_v": vgs,
+        "vp_v": vp,
+        "idss_a": idss,
+        "display": {
+            "id": format_value(id_a, "current"),
+            "id_si": f"{id_a:.3e} A",
+            "vgs": format_value(vgs, "voltage"),
+            "vgs_mv": f"{vgs * 1e3:.3f} mV",
+            "vp": format_value(vp, "voltage"),
+            "idss": format_value(idss, "current"),
+            "status": "CUTOFF" if cutoff else "CONDUCTING",
+        },
+    }
+
+
 class JfetHandler(BaseHTTPRequestHandler):
     server_version = "JfetAnalyzerWeb/1.0"
 
@@ -161,7 +192,9 @@ class JfetHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):  # noqa: N802 - http.server API
         path = urlsplit(self.path).path
-        if path != "/api/solve":
+        solvers = {"/api/solve": solve_payload, "/api/transfer": transfer_payload}
+        solver = solvers.get(path)
+        if solver is None:
             self._send_json(404, {"ok": False, "error": "ไม่พบ API endpoint"})
             return
 
@@ -178,7 +211,7 @@ class JfetHandler(BaseHTTPRequestHandler):
             return
 
         try:
-            result = solve_payload(payload)
+            result = solver(payload)
         except ValueError as exc:
             self._send_json(400, {"ok": False, "error": str(exc)})
             return
