@@ -16,6 +16,17 @@ warnings, residual check และหน้าเว็บ interactive ที่
 - เอกสาร: [`docs/ideas.md`](docs/ideas.md) · [`docs/design.md`](docs/design.md) · [`docs/validation.md`](docs/validation.md)
 - หลักฐานตรวจ Lab 06: [`outputs/lab06_validation.txt`](outputs/lab06_validation.txt)
 
+## รันโปรแกรม (หน้าเว็บ)
+
+> GitHub เก็บซอร์สโค้ด แต่ไม่รัน Python server ให้โดยตรง — ใช้ลิงก์/คำสั่งด้านล่างเพื่อรัน
+
+- เปิดใน Codespaces: <https://codespaces.new/theerakeat77-gif/jfet-analyzer>
+- หลังเปิด Codespaces/VS Code แล้วรัน:
+  ```bash
+  python src/web_server.py --port 8000
+  ```
+- จากนั้นเปิด: <http://127.0.0.1:8000/> (หรือกด Open in Browser ที่ Codespaces แจ้ง)
+
 ## สิ่งที่โปรแกรมทำ (Lab 06)
 
 | ความสามารถ | รายละเอียด |
